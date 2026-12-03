@@ -1,0 +1,428 @@
+@import 'lenis/dist/lenis.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Colores del plato activo — registrados para poder animarse con CSS */
+@property --c1 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e63946;
+}
+@property --c2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f4a261;
+}
+
+
+:root {
+  --c1: #e63946;
+  --c2: #f4a261;
+  /* acento de marca (latón / brasa): constante en toda la interfaz. Los colores del plato
+     (--c1, --c2) solo tiñen la escena 3D y las muestras de color. */
+  --ca: #e0a56b;
+  --line: rgba(239, 231, 220, 0.13);
+  transition: --c1 0.85s cubic-bezier(0.65, 0, 0.35, 1), --c2 0.85s cubic-bezier(0.65, 0, 0.35, 1);
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #090807;
+  color: #efe7dc;
+}
+
+body {
+  @apply font-sans antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+html.is-locked,
+html.is-locked body {
+  overflow: hidden;
+}
+
+::selection {
+  background: var(--ca);
+  color: #090807;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ca);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .label {
+    @apply font-grotesk text-[11px] font-medium uppercase tracking-label;
+  }
+  .eyebrow {
+    @apply font-grotesk text-[11px] font-semibold uppercase tracking-label text-[color:var(--ca)];
+  }
+  .display {
+    @apply font-display font-medium leading-[0.9] tracking-[-0.01em];
+    /* cifras alineadas: evita que "100" se lea "IOO" con las cifras elzevirianas de Cormorant */
+    font-variant-numeric: lining-nums;
+  }
+  .pe {
+    pointer-events: auto;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 font-grotesk text-[11px] font-semibold uppercase tracking-[0.18em] transition-[background,color,border-color,transform,opacity] duration-300 disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-solid {
+    @apply btn bg-bone text-ink hover:bg-white active:scale-[0.97];
+  }
+  .btn-accent {
+    @apply btn border border-bone/45 bg-transparent text-bone hover:border-bone hover:bg-bone hover:text-ink active:scale-[0.97];
+  }
+  .btn-ghost {
+    @apply btn border border-white/15 bg-white/[0.03] text-bone hover:border-white/40 hover:bg-white/[0.08];
+  }
+  .btn-danger {
+    @apply btn border border-red-400/30 bg-red-500/10 text-red-200 hover:border-red-300/60 hover:bg-red-500/20;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1 font-grotesk text-[10px] font-medium uppercase tracking-[0.16em] text-bone/85;
+  }
+  /* Paneles oscuros translúcidos: el fondo se oscurece, el texto queda nítido */
+  .panel {
+    @apply rounded-2xl border border-white/10 bg-[rgba(14,12,11,0.78)] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7)];
+  }
+  .field-label {
+    @apply mb-1.5 block font-grotesk text-[10px] font-semibold uppercase tracking-[0.2em] text-ash;
+  }
+  .field {
+    @apply w-full rounded-xl border border-white/12 bg-white/[0.04] px-3.5 py-2.5 text-[14px] text-bone placeholder:text-ash/60 transition-colors duration-200 focus:border-[color:var(--ca)] focus:bg-white/[0.06] focus:outline-none;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-red-400/70;
+  }
+  .field-error {
+    @apply mt-1 text-[12px] text-red-300;
+  }
+  .seg {
+    @apply flex rounded-full border border-white/12 bg-white/[0.03] p-1;
+  }
+  .seg > button {
+    @apply flex-1 rounded-full px-3 py-1.5 font-grotesk text-[11px] font-semibold tracking-[0.14em] text-bone/70 transition-colors duration-200 hover:text-bone;
+  }
+  .seg > button[aria-pressed='true'] {
+    @apply bg-bone text-ink;
+  }
+}
+
+/* ───────────────────────── Hotspots 3D ───────────────────────── */
+.hotspot {
+  position: relative;
+  transition: opacity 0.35s ease, transform 0.35s ease, filter 0.3s ease;
+  transform-origin: 0 0;
+}
+.hotspot[data-occluded='true'] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.hotspot-dot {
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.hotspot-core {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font: 600 10px/1 'Space Grotesk', sans-serif;
+  letter-spacing: 0.04em;
+  color: #090807;
+  background: #f4ede3;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ca) 55%, transparent), 0 8px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s;
+}
+.hotspot[data-open='true'] .hotspot-core {
+  transform: scale(1.12);
+  background: var(--ca);
+}
+.hotspot-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--ca);
+  animation: hs-pulse 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes hs-pulse {
+  0% {
+    transform: scale(0.7);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+.hotspot-line {
+  position: absolute;
+  left: 0;
+  top: -58px;
+  overflow: visible;
+  pointer-events: none;
+}
+.hotspot[data-flip='true'] .hotspot-line {
+  left: -84px;
+}
+.hotspot-line polyline {
+  fill: none;
+  stroke: var(--ca);
+  stroke-width: 1.25;
+  stroke-dasharray: 140;
+  stroke-dashoffset: 140;
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.65, 0, 0.35, 1);
+}
+.hotspot[data-open='true'] .hotspot-line polyline {
+  stroke-dashoffset: 0;
+}
+.hotspot-card {
+  position: absolute;
+  top: -92px;
+  left: 84px;
+  width: 256px;
+  padding: 14px 16px 12px;
+  border-radius: 12px;
+  background: rgba(14, 12, 11, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px) saturate(1.3);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+  transform-origin: left bottom;
+  transition: opacity 0.3s ease 0.08s, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.08s;
+  pointer-events: none;
+}
+.hotspot[data-flip='true'] .hotspot-card {
+  left: auto;
+  right: 84px;
+  transform-origin: right bottom;
+}
+.hotspot[data-open='true'] .hotspot-card {
+  opacity: 1;
+  transform: none;
+}
+
+/* Indicador de scroll */
+@keyframes scroll-line {
+  0% {
+    transform: scaleY(0);
+    transform-origin: top;
+  }
+  45% {
+    transform: scaleY(1);
+    transform-origin: top;
+  }
+  55% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+  100% {
+    transform: scaleY(0);
+    transform-origin: bottom;
+  }
+}
+.scroll-line {
+  animation: scroll-line 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+input[type='color'] {
+  -webkit-appearance: none;
+  appearance: none;
+  border: none;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+input[type='color']::-webkit-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+}
+input[type='color']::-moz-color-swatch {
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+}
+
+input[type='range'] {
+  accent-color: var(--ca);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotspot-pulse,
+  .scroll-line {
+    animation: none;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .hotspot-card {
+    width: 188px;
+    padding: 11px 12px 10px;
+  }
+}
+
+/* ───────────────────────── Capas de sección fijas ───────────────────────── */
+.stage-layer {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 100svh;
+  z-index: 10;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+}
+
+@layer components {
+  /* margen interior común de las escenas fijas (deja libre la barra superior) */
+  .layer-pad {
+    @apply px-5 pb-6 pt-[5.25rem] sm:px-10 sm:pb-8 sm:pt-24 lg:px-14;
+  }
+  @media (max-height: 720px) and (min-width: 900px) {
+    .layer-pad {
+      padding-top: 4.75rem;
+      padding-bottom: 1.25rem;
+    }
+  }
+  /* velo suave y localizado detrás de una columna de texto (nunca una franja) */
+  .scrim {
+    position: absolute;
+    z-index: -1;
+    inset: -18% -34% -18% -60%;
+    pointer-events: none;
+    background: radial-gradient(closest-side, rgba(9, 8, 7, 0.8), rgba(9, 8, 7, 0.5) 55%, rgba(9, 8, 7, 0) 100%);
+  }
+  .scrim-center {
+    inset: -30% -25% -20% -25%;
+  }
+  .hairline {
+    border-color: var(--line);
+  }
+  .fact-label {
+    @apply font-grotesk text-[10px] font-medium uppercase tracking-[0.22em] text-ash;
+  }
+}
+
+/* ───────────────────────── Cursor "GIRAR" sobre el plato 3D ───────────────────────── */
+.cursor-badge {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 45;
+  pointer-events: none;
+  display: none;
+}
+@media (pointer: fine) {
+  .cursor-badge {
+    display: block;
+  }
+}
+.cursor-badge-ring {
+  position: absolute;
+  left: -32px;
+  top: -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: 600 9.5px/1 'Space Grotesk', sans-serif;
+  letter-spacing: 0.14em;
+  color: #f4ede3;
+  background: rgba(9, 8, 7, 0.28);
+  border: 1px solid rgba(239, 231, 220, 0.6);
+  opacity: 0;
+  transform: scale(0.4);
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease, border-color 0.3s ease;
+}
+.cursor-badge[data-on='true'] .cursor-badge-ring,
+.cursor-badge[data-drag='true'] .cursor-badge-ring {
+  opacity: 1;
+  transform: scale(1);
+}
+.cursor-badge[data-drag='true'] .cursor-badge-ring {
+  transform: scale(0.72);
+  border-color: var(--ca);
+  background: rgba(9, 8, 7, 0.5);
+}
+
+/* ───────────────────────── Táctil ───────────────────────── */
+@media (pointer: coarse) {
+  /* área de toque mínima de 44px sin cambiar el tamaño visual */
+  .btn,
+  .btn-solid,
+  .btn-ghost,
+  .btn-accent,
+  .btn-danger,
+  .seg > button,
+  .chip {
+    position: relative;
+  }
+  .btn::after,
+  .btn-solid::after,
+  .btn-ghost::after,
+  .btn-accent::after,
+  .btn-danger::after,
+  .seg > button::after,
+  button.chip::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+  .hotspot-dot {
+    left: -22px;
+    top: -22px;
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (max-width: 640px) {
+  /* en móvil la lectura se muestra en la lista inferior, no en tarjetas flotantes */
+  .hotspot-card,
+  .hotspot-line {
+    display: none;
+  }
+}
