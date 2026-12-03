@@ -1,7 +1,8 @@
-import { defineConfig } from 'vite'
+﻿import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/carta-de-hong-kong-3d/' : '/',
   plugins: [react()],
   server: { host: true, port: 5173 },
   build: {
@@ -17,4 +18,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))
